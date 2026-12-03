@@ -1,0 +1,111 @@
+/*
+** EPITECH PROJECT, 2026
+** EpiGimp
+** File description:
+** ExportJpegDialog.css
+*/
+
+.export-jpeg-dialog__backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-modal);
+  
+    display: grid;
+    place-items: center;
+  
+    background: rgb(0 0 0 / 60%);
+  }
+  
+  .export-jpeg-dialog {
+    width: min(24rem, calc(100% - 2 * var(--spacing-xl)));
+    padding: var(--spacing-lg);
+  
+    background: var(--color-bg-panel);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+  }
+  
+  .export-jpeg-dialog h2 {
+    margin: 0 0 var(--spacing-lg);
+  
+    font-size: var(--font-size-lg);
+  }
+  
+  .export-jpeg-dialog__field {
+    display: grid;
+    gap: var(--spacing-xs);
+    margin-bottom: var(--spacing-md);
+  
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+  }
+  
+  .export-jpeg-dialog__quality {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+  }
+  
+  .export-jpeg-dialog__quality input[type='range'] {
+    flex: 1;
+    min-width: 0;
+  
+    accent-color: var(--color-primary);
+  }
+  
+  .export-jpeg-dialog__quality input[type='number'] {
+    width: 4.5rem;
+    padding: var(--spacing-sm);
+  
+    color: var(--color-text-primary);
+    background: var(--color-bg-surface);
+    border: 1px solid var(--color-border-light);
+    border-radius: var(--radius-sm);
+  }
+  
+  .export-jpeg-dialog__hint {
+    margin: 0 0 var(--spacing-md);
+  
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-xs);
+  }
+  
+  .export-jpeg-dialog__error {
+    margin: 0 0 var(--spacing-md);
+  
+    color: var(--color-danger);
+    font-size: var(--font-size-xs);
+  }
+  
+  .export-jpeg-dialog__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--spacing-sm);
+    margin-top: var(--spacing-lg);
+  }
+  
+  .export-jpeg-dialog__actions button {
+    padding: var(--spacing-sm) var(--spacing-md);
+  
+    color: var(--color-text-primary);
+    background: var(--color-bg-surface);
+    border-radius: var(--radius-sm);
+  }
+  
+  .export-jpeg-dialog__actions button:hover:not(:disabled) {
+    background: var(--color-bg-hover);
+  }
+  
+  .export-jpeg-dialog__actions button[type='submit'] {
+    background: var(--color-primary);
+  }
+  
+  .export-jpeg-dialog__actions button[type='submit']:hover:not(:disabled) {
+    background: var(--color-primary-hover);
+  }
+  
+  .export-jpeg-dialog__actions button:disabled {
+    color: var(--color-text-disabled);
+    cursor: not-allowed;
+    opacity: 0.6;
+  }

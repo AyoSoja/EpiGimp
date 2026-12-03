@@ -58,14 +58,14 @@ electron_1.ipcMain.handle('file:readImage', async (_event, filePath) => {
         data: Array.from(buffer),
     };
 });
-electron_1.ipcMain.handle('file:saveImage', async (_event, data, format) => {
+electron_1.ipcMain.handle('file:saveImage', async (_event, data, format, defaultName) => {
     const extension = format === 'jpeg' ? 'jpg' : 'png';
     const result = await electron_1.dialog.showSaveDialog({
-        defaultPath: `epigimp-export.${extension}`,
+        defaultPath: node_path_1.default.basename(defaultName || `epigimp-export.${extension}`),
         filters: [
             {
                 name: format === 'jpeg' ? 'JPEG Image' : 'PNG Image',
-                extensions: [extension],
+                extensions: format === 'jpeg' ? ['jpg', 'jpeg'] : ['png'],
             },
         ],
     });

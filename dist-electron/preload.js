@@ -11,5 +11,5 @@ electron_1.contextBridge.exposeInMainWorld('electronAPI', {
     ping: () => electron_1.ipcRenderer.invoke('ping'),
     openImage: () => electron_1.ipcRenderer.invoke('dialog:openImage'),
     readImage: (filePath) => electron_1.ipcRenderer.invoke('file:readImage', filePath),
-    saveImage: (data, format) => electron_1.ipcRenderer.invoke('file:saveImage', data, format),
+    saveImage: (data, format, defaultName) => electron_1.ipcRenderer.invoke('file:saveImage', data, format, defaultName),
 });
