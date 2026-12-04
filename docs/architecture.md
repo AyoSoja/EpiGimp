@@ -70,7 +70,7 @@ electron/
 - open the native image selection dialog (`dialog:openImage`);
 - read imported image files (`file:readImage`);
 - open the native Save dialog and write exported PNG/JPEG bytes
-  (`file:saveImage`);
+  (`file:saveImage`), pre-filled with the suggested file name;
 - manage the Electron application lifecycle.
 
 Security configuration includes:
@@ -220,8 +220,30 @@ v1.0 tools include:
 - Eraser
 - Color Picker
 - Rectangle Selection
+- Free and polygonal lasso
+- Magic wand (contiguous / global, with tolerance)
 
-Crop uses the current rectangle selection (`selection/crop-image-data.ts`).
+A selection (`selection/types.ts`) is a bounding box plus, for lasso and
+magic wand selections, a document-sized per-pixel mask. Tools ask
+`isPixelSelected()` (`selection/selectionBounds.ts`) whether a pixel may
+change, so bucket fill, gradients, shapes and layer masks respect every
+selection shape:
+
+```text
+lasso points ── createPolygonSelection() ──┐
+                                           ├→ Selection { x, y, width, height, mask? }
+magic wand ──── selectByColor() ───────────┘
+```
+
+- `createMaskSelection.ts` --- mask → selection, and lasso rasterization
+  (pixel centers, even-odd rule);
+- `findSimilarPixels.ts` --- color similarity search shared by the bucket
+  fill (always contiguous) and the magic wand (contiguous or global);
+- `maskOutline.ts` --- SVG outline of a mask, drawn by
+  `canvas/SelectionOverlay/` together with the lasso being drawn.
+
+Crop uses the bounding box of the current selection
+(`selection/cropImageData.ts`).
 
 ### `layers/`
 
@@ -312,6 +334,11 @@ file
 
 PNG keeps transparent pixels.
 
+The JPEG quality (1–100, `constants/imageFiles.ts`) is chosen in the
+Export JPEG dialog (`components/ExportJpegDialog/`) and converted to the
+0–1 encoder quality by `toEncoderQuality()`. Export failures are shown
+in the editor error banner.
+
 For JPEG, EpiGimp first creates the transparent composition, then draws
 it over a white background on a second canvas before JPEG encoding. This
 is necessary because JPEG does not support alpha transparency.
@@ -329,7 +356,28 @@ The v1.0 architecture includes hooks for:
 - eraser options (`use-eraser-options.ts`);
 - selection (`use-selection.ts`);
 - Undo / Redo history (`use-history.ts`);
-- keyboard shortcuts (`use-keyboard-shortcuts.ts`).
+- keyboard shortcuts (`use-keyboard-shortcuts.ts`);
+- image drag and drop (`useFileDrop.ts`).
+
+### Image import
+
+Images reach `useRasterDocument` from two sources that share the same
+loading path:
+
+```text
+Open dialog → electronAPI.readImage ─┐
+                                     ├→ loadRasterImage() → RasterDocument
+Dropped File → File.arrayBuffer() ───┘
+```
+
+`utils/imageFileFormat.ts` validates the file before decoding
+(supported extension, non-empty, PNG/JPEG signature) and throws an
+`ImageFileError` whose message is shown as-is to the user.
+`loadRasterImage()` also reports undecodable data and images larger than
+the document size limit. A failed import keeps the current document.
+
+`useFileDrop` listens on the whole window and always prevents the
+default drop behavior, so Electron never navigates to a dropped file.
 
 History stores document snapshots and deep-copies mutable raster data,
 including layer and mask `ImageData`.
@@ -445,7 +493,7 @@ Ctrl+O          Open
 Ctrl+Z          Undo
 Ctrl+Shift+Z    Redo
 Ctrl+Shift+P    Export PNG
-Ctrl+Shift+J    Export JPEG
+Ctrl+Shift+J    Export JPEG (opens the quality dialog)
 ```
 
 Global shortcuts are ignored when the user is typing in an editable
