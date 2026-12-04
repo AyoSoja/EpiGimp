@@ -8,10 +8,11 @@
 import type { ColorState } from '../../colors/types'
 import { useColorSample } from '../../hooks/useColorSample'
 import { MAX_FILL_TOLERANCE, MIN_FILL_TOLERANCE } from '../../tools/fill/floodFill'
+import type { MagicWandMode } from '../../tools/selection/types'
 import type { GradientType } from '../../tools/gradient/types'
 import { MAX_STROKE_WIDTH, MIN_STROKE_WIDTH } from '../../tools/shapes/types'
 import type { ShapeStyle } from '../../tools/shapes/types'
-import { isShapeTool, TOOL_DEFINITIONS } from '../../tools/toolDefinitions'
+import { isSelectionTool, isShapeTool, TOOL_DEFINITIONS } from '../../tools/toolDefinitions'
 import type { ToolSettings } from '../../tools/toolSettings'
 import type { ToolId } from '../../tools/types'
 
@@ -26,6 +27,8 @@ interface ToolOptionsProps {
   onGradientTypeChange: (type: GradientType) => void
   onShapeStrokeWidthChange: (width: number) => void
   onShapeStyleChange: (style: ShapeStyle) => void
+  onMagicWandToleranceChange: (tolerance: number) => void
+  onMagicWandModeChange: (mode: MagicWandMode) => void
   onForegroundColorChange: (color: string) => void
   onBackgroundColorChange: (color: string) => void
   hasSelection: boolean
@@ -44,6 +47,34 @@ const SHAPE_STYLES: { value: ShapeStyle; label: string }[] = [
   { value: 'fill', label: 'Fill' },
   { value: 'stroke-fill', label: 'Outline + fill' },
 ]
+
+interface ToleranceInputProps {
+  value: number
+  onChange: (tolerance: number) => void
+}
+
+function ToleranceInput({ value, onChange }: ToleranceInputProps) {
+  return (
+    <label className="tool-options__field">
+      Tolerance
+      <input
+        type="range"
+        min={MIN_FILL_TOLERANCE}
+        max={MAX_FILL_TOLERANCE}
+        value={value}
+        onChange={(event) => onChange(readNumber(event.target.value))}
+      />
+      <input
+        type="number"
+        min={MIN_FILL_TOLERANCE}
+        max={MAX_FILL_TOLERANCE}
+        value={value}
+        aria-label="Tolerance value"
+        onChange={(event) => onChange(readNumber(event.target.value))}
+      />
+    </label>
+  )
+}
 
 interface ColorInputProps {
   label: string
@@ -96,6 +127,8 @@ function ToolOptions({
   onGradientTypeChange,
   onShapeStrokeWidthChange,
   onShapeStyleChange,
+  onMagicWandToleranceChange,
+  onMagicWandModeChange,
   onForegroundColorChange,
   onBackgroundColorChange,
   hasSelection,
@@ -147,24 +180,7 @@ function ToolOptions({
 
       {activeTool === 'bucket-fill' && (
         <>
-          <label className="tool-options__field">
-            Tolerance
-            <input
-              type="range"
-              min={MIN_FILL_TOLERANCE}
-              max={MAX_FILL_TOLERANCE}
-              value={toolSettings.fill.tolerance}
-              onChange={(event) => onFillToleranceChange(readNumber(event.target.value))}
-            />
-            <input
-              type="number"
-              min={MIN_FILL_TOLERANCE}
-              max={MAX_FILL_TOLERANCE}
-              value={toolSettings.fill.tolerance}
-              aria-label="Tolerance value"
-              onChange={(event) => onFillToleranceChange(readNumber(event.target.value))}
-            />
-          </label>
+          <ToleranceInput value={toolSettings.fill.tolerance} onChange={onFillToleranceChange} />
 
           <ColorInput label="Color" value={colors.foreground} onChange={onForegroundColorChange} />
         </>
@@ -232,7 +248,27 @@ function ToolOptions({
         </>
       )}
 
-      {activeTool === 'rectangle-select' && (
+      {activeTool === 'magic-wand' && (
+        <>
+          <ToleranceInput
+            value={toolSettings.magicWand.tolerance}
+            onChange={onMagicWandToleranceChange}
+          />
+
+          <label className="tool-options__field">
+            Mode
+            <select
+              value={toolSettings.magicWand.mode}
+              onChange={(event) => onMagicWandModeChange(event.target.value as MagicWandMode)}
+            >
+              <option value="contiguous">Contiguous</option>
+              <option value="global">Global</option>
+            </select>
+          </label>
+        </>
+      )}
+
+      {isSelectionTool(activeTool) && (
         <>
           <button type="button" disabled={!hasSelection} onClick={onCrop}>
             Crop

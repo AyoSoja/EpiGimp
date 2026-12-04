@@ -12,7 +12,10 @@ selections, layers, masks, filters and PNG/JPEG export.
 ### Documents and navigation
 
 - Create raster documents with custom dimensions
-- Import PNG, JPG and JPEG images
+- Import PNG, JPG and JPEG images from the Open dialog or by drag and drop
+  onto the window
+- Clear error messages for unsupported, empty, corrupted or oversized files
+  (the current document is kept)
 - Preserve imported image dimensions
 - Preserve PNG transparency
 - Zoom from 10% to 800% without changing raster resolution
@@ -32,11 +35,19 @@ selections, layers, masks, filters and PNG/JPEG export.
   configurable outline width (outline = foreground color, fill = background
   color); Shift constrains to 45° lines, squares and circles
 - Rectangle selection
-- Crop from the current selection
+- Free lasso: drag around the area to select
+- Polygonal lasso: click to add points; click the first point, double-click
+  or press Enter to close; Backspace removes the last point, Escape cancels
+- Magic wand: selects the colors similar to the clicked pixel of the active
+  layer, with an adjustable tolerance (0–255) in contiguous mode (connected
+  area only) or global mode (every similar pixel of the layer)
+- Crop from the current selection (bounding box of lasso / magic wand
+  selections)
 - Undo / Redo
 
-Bucket fill, gradients and shapes only modify the inside of the active
-rectangle selection.
+Bucket fill, gradients, shapes and "Mask Selection" only modify the pixels
+of the active selection, whatever its shape (rectangle, lasso or magic
+wand).
 
 ### Colors
 
@@ -85,12 +96,14 @@ are registered in Undo / Redo history.
 ### Export
 
 - PNG export with transparency
-- JPEG export with transparent areas flattened onto a white background
+- JPEG export with adjustable quality (1–100, default 92) and transparent
+  areas flattened onto a white background
 - Visible-layer composition
 - Hidden layers excluded
 - Layer opacity preserved
 - Layer masks preserved
-- Native Electron Save dialog
+- Native Electron Save dialog, pre-filled with the document name
+- Clear error message when the file cannot be written
 
 ## Keyboard Shortcuts
 
@@ -101,7 +114,7 @@ are registered in Undo / Redo history.
 | `Ctrl+Z`       | Undo         |
 | `Ctrl+Shift+Z` | Redo         |
 | `Ctrl+Shift+P` | Export PNG   |
-| `Ctrl+Shift+J` | Export JPEG  |
+| `Ctrl+Shift+J` | Export JPEG… |
 | `X`            | Swap colors  |
 | `D`            | Reset colors |
 

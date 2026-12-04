@@ -5,12 +5,14 @@
  ** CanvasWorkspace.tsx
  */
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { createImageDataCanvas, readCanvasImageData } from '../createImageDataCanvas'
 import type { ImageDataCanvas } from '../createImageDataCanvas'
 import { getCanvasCoordinates } from '../getCanvasCoordinates'
 import type { CanvasCoordinates } from '../getCanvasCoordinates'
+import SelectionOverlay from '../SelectionOverlay/SelectionOverlay'
+import type { LassoPreview } from '../SelectionOverlay/SelectionOverlay'
 import { hexToRgb } from '../../colors/colorConversion'
 import { compositeLayers } from '../../layers/compositeLayers'
 import type { Layer } from '../../layers/types'
@@ -19,9 +21,11 @@ import { setColorSample } from '../../tools/colorPicker/colorSample'
 import { pickCanvasColor } from '../../tools/colorPicker/pickCanvasColor'
 import { drawStroke } from '../../tools/drawStroke'
 import { floodFill } from '../../tools/fill/floodFill'
-import type { RectangleSelection } from '../../tools/selection/types'
+import { createPolygonSelection } from '../../tools/selection/createMaskSelection'
+import { selectByColor } from '../../tools/selection/magicWand'
 import { hasArea } from '../../tools/selection/selectionBounds'
-import { isDragTool } from '../../tools/toolDefinitions'
+import type { Selection, SelectionPoint } from '../../tools/selection/types'
+import { isDragTool, isSelectionTool } from '../../tools/toolDefinitions'
 import type { ToolSettings } from '../../tools/toolSettings'
 import type { ToolId } from '../../tools/types'
 import type { RasterDocument } from '../../types/RasterDocument'
@@ -33,11 +37,11 @@ interface CanvasWorkspaceProps {
   zoom: number
   activeTool: ToolId
   toolSettings: ToolSettings
-  selection: RectangleSelection | null
+  selection: Selection | null
   onImageDataChange: (imageData: ImageData) => void
   onForegroundColorChange: (color: string) => void
   onBackgroundColorChange: (color: string) => void
-  onSelectionChange: (selection: RectangleSelection | null) => void
+  onSelectionChange: (selection: Selection | null) => void
   onEditStart: () => void
 }
 
@@ -48,6 +52,9 @@ interface DragState {
   pendingEnd: { point: CanvasCoordinates; constrain: boolean } | null
   frameId: number | null
 }
+
+// Screen distance (px) under which a click on the first polygon point closes it.
+const POLYGON_CLOSE_DISTANCE = 8
 
 // The picker reads pixels back on every hover move: keep the display canvas CPU-readable.
 function getDisplayContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D | null {
@@ -74,6 +81,16 @@ function CanvasWorkspace({
   const selectionStartRef = useRef<CanvasCoordinates | null>(null)
 
   const dragRef = useRef<DragState | null>(null)
+
+  // Lasso being drawn (free or polygonal); committed as a selection when closed.
+  // Tagged with its tool: switching tools drops it without an extra render.
+  const [lassoState, setLassoState] = useState<{ tool: ToolId; preview: LassoPreview } | null>(null)
+  const lasso = lassoState?.tool === activeTool ? lassoState.preview : null
+  const setLasso = (preview: LassoPreview | null): void => {
+    setLassoState(preview ? { tool: activeTool, preview } : null)
+  }
+  // Free lasso points, kept in a ref so that pointer up always sees the latest move.
+  const freeLassoPointsRef = useRef<SelectionPoint[] | null>(null)
 
   // Document the current stroke/drag started from: any other document change while
   // the pointer is down (undo, redo…) invalidates the pixels being edited.
@@ -147,7 +164,44 @@ function CanvasWorkspace({
 
   useEffect(() => {
     setColorSample(null)
+    freeLassoPointsRef.current = null
   }, [activeTool])
+
+  const finishLasso = (points: SelectionPoint[]): void => {
+    setLasso(null)
+
+    if (!document) {
+      return
+    }
+
+    // A lasso too small to enclose a pixel clears the selection, as a click does.
+    onSelectionChange(createPolygonSelection(points, document.width, document.height))
+  }
+
+  // Polygonal lasso keys: Enter closes, Escape cancels, Backspace removes the last point.
+  useEffect(() => {
+    if (activeTool !== 'polygon-select' || !lasso) {
+      return
+    }
+
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Enter') {
+        finishLasso(lasso.points)
+      } else if (event.key === 'Escape') {
+        setLasso(null)
+      } else if (event.key === 'Backspace') {
+        setLasso(lasso.points.length > 1 ? { ...lasso, points: lasso.points.slice(0, -1) } : null)
+      } else {
+        return
+      }
+
+      event.preventDefault()
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  })
 
   const commitImageData = (imageData: ImageData): void => {
     onEditStart()
@@ -170,10 +224,7 @@ function CanvasWorkspace({
     renderDocument(readCanvasImageData(strokeCanvasRef.current))
   }
 
-  const createSelection = (
-    start: CanvasCoordinates,
-    end: CanvasCoordinates,
-  ): RectangleSelection => {
+  const createSelection = (start: CanvasCoordinates, end: CanvasCoordinates): Selection => {
     return {
       x: Math.min(start.x, end.x),
       y: Math.min(start.y, end.y),
@@ -217,19 +268,96 @@ function CanvasWorkspace({
     }
   }
 
-  const handlePointerDown = (event: React.PointerEvent<HTMLCanvasElement>): void => {
-    const canvas = event.currentTarget
-    const point = getCanvasCoordinates(event, canvas)
+  const selectSimilarColors = (point: CanvasCoordinates): void => {
+    const activeLayer = getActiveLayer()
 
-    if (activeTool === 'color-picker') {
-      pickColor(event, point)
+    if (activeLayer) {
+      onSelectionChange(
+        selectByColor(activeLayer.imageData, point.x, point.y, toolSettings.magicWand),
+      )
+    }
+  }
+
+  const screenDistance = (from: SelectionPoint, to: SelectionPoint): number =>
+    Math.hypot(to.x - from.x, to.y - from.y) * (zoom / 100)
+
+  // Click: add a point. Click on the first point: close the polygon.
+  const addPolygonPoint = (point: CanvasCoordinates): void => {
+    if (!lasso) {
+      onSelectionChange(null)
+      setLasso({ points: [point], cursor: point })
       return
     }
+
+    const { points } = lasso
+
+    if (points.length >= 3 && screenDistance(points[0], point) <= POLYGON_CLOSE_DISTANCE) {
+      finishLasso(points)
+      return
+    }
+
+    // The second click of a double-click lands on the point just added.
+    if (screenDistance(points[points.length - 1], point) < 1) {
+      return
+    }
+
+    setLasso({ points: [...points, point], cursor: point })
+  }
+
+  const handleDoubleClick = (): void => {
+    if (activeTool === 'polygon-select' && lasso) {
+      finishLasso(lasso.points)
+    }
+  }
+
+  // Selection tools only react to the primary button. Returns true when handled.
+  const handleSelectionPointerDown = (
+    event: React.PointerEvent<HTMLCanvasElement>,
+    point: CanvasCoordinates,
+  ): boolean => {
+    const canvas = event.currentTarget
 
     if (activeTool === 'rectangle-select') {
       canvas.setPointerCapture(event.pointerId)
       selectionStartRef.current = point
       onSelectionChange({ x: point.x, y: point.y, width: 0, height: 0 })
+      return true
+    }
+
+    if (activeTool === 'free-select') {
+      canvas.setPointerCapture(event.pointerId)
+      freeLassoPointsRef.current = [point]
+      onSelectionChange(null)
+      setLasso({ points: [point], cursor: null })
+      return true
+    }
+
+    if (activeTool === 'polygon-select') {
+      addPolygonPoint(point)
+      return true
+    }
+
+    if (activeTool === 'magic-wand') {
+      selectSimilarColors(point)
+      return true
+    }
+
+    return false
+  }
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLCanvasElement>): void => {
+    const canvas = event.currentTarget
+    const point = getCanvasCoordinates(event, canvas)
+
+    if (isSelectionTool(activeTool)) {
+      if (event.button === 0) {
+        handleSelectionPointerDown(event, point)
+      }
+      return
+    }
+
+    if (activeTool === 'color-picker') {
+      pickColor(event, point)
       return
     }
 
@@ -282,6 +410,24 @@ function CanvasWorkspace({
 
     if (selectionStartRef.current) {
       onSelectionChange(createSelection(selectionStartRef.current, point))
+      return
+    }
+
+    const freeLassoPoints = freeLassoPointsRef.current
+
+    if (freeLassoPoints) {
+      const lastPoint = freeLassoPoints[freeLassoPoints.length - 1]
+
+      // Skip sub-pixel moves: they only make the polygon heavier.
+      if (Math.hypot(point.x - lastPoint.x, point.y - lastPoint.y) >= 0.5) {
+        freeLassoPoints.push(point)
+        setLasso({ points: [...freeLassoPoints], cursor: null })
+      }
+      return
+    }
+
+    if (activeTool === 'polygon-select' && lasso) {
+      setLasso({ ...lasso, cursor: point })
       return
     }
 
@@ -361,6 +507,14 @@ function CanvasWorkspace({
   const handlePointerUp = (event: React.PointerEvent<HTMLCanvasElement>): void => {
     selectionStartRef.current = null
 
+    const freeLassoPoints = freeLassoPointsRef.current
+
+    if (freeLassoPoints) {
+      freeLassoPointsRef.current = null
+      finishLasso(freeLassoPoints)
+      return
+    }
+
     // Honor Shift pressed or released after the last move.
     if (dragRef.current) {
       dragRef.current.pendingEnd = {
@@ -375,6 +529,11 @@ function CanvasWorkspace({
 
   const handlePointerCancel = (): void => {
     selectionStartRef.current = null
+
+    if (freeLassoPointsRef.current) {
+      freeLassoPointsRef.current = null
+      setLasso(null)
+    }
     finishDrag(false)
     finishStroke()
   }
@@ -411,19 +570,15 @@ function CanvasWorkspace({
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerCancel}
             onPointerLeave={handlePointerLeave}
+            onDoubleClick={handleDoubleClick}
           />
 
-          {activeSelection && (
-            <div
-              className="canvas-workspace__selection"
-              style={{
-                left: `${activeSelection.x * zoomScale}px`,
-                top: `${activeSelection.y * zoomScale}px`,
-                width: `${activeSelection.width * zoomScale}px`,
-                height: `${activeSelection.height * zoomScale}px`,
-              }}
-            />
-          )}
+          <SelectionOverlay
+            width={document.width}
+            height={document.height}
+            selection={activeSelection}
+            lasso={lasso}
+          />
         </div>
       ) : (
         <p className="canvas-workspace__empty">No document open</p>

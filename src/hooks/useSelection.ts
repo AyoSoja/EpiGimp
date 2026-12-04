@@ -7,10 +7,10 @@
 
 import { useState } from 'react'
 
-import type { RectangleSelection } from '../tools/selection/types'
+import type { Selection } from '../tools/selection/types'
 
 export function useSelection() {
-  const [selection, setSelection] = useState<RectangleSelection | null>(null)
+  const [selection, setSelection] = useState<Selection | null>(null)
 
   const clearSelection = (): void => {
     setSelection(null)

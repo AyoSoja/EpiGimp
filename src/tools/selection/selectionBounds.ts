@@ -5,7 +5,7 @@
  ** selectionBounds.ts
  */
 
-import type { RectangleSelection } from './types'
+import type { RectangleSelection, Selection } from './types'
 
 export interface PixelBounds {
   startX: number
@@ -14,7 +14,7 @@ export interface PixelBounds {
   endY: number
 }
 
-export function hasArea(selection: RectangleSelection | null): selection is RectangleSelection {
+export function hasArea<T extends RectangleSelection>(selection: T | null): selection is T {
   return selection !== null && selection.width > 0 && selection.height > 0
 }
 
@@ -39,4 +39,56 @@ export function getEditableBounds(
 
 export function isInsideBounds(bounds: PixelBounds, x: number, y: number): boolean {
   return x >= bounds.startX && x < bounds.endX && y >= bounds.startY && y < bounds.endY
+}
+
+// Whether pixel (x, y) can be edited: inside the selection rectangle and, for a
+// lasso / magic wand selection, inside its mask. Everything is editable without one.
+export function isPixelSelected(selection: Selection | null, x: number, y: number): boolean {
+  if (!hasArea(selection)) {
+    return true
+  }
+
+  const { mask } = selection
+
+  if (!mask) {
+    return (
+      x >= Math.floor(selection.x) &&
+      x < Math.ceil(selection.x + selection.width) &&
+      y >= Math.floor(selection.y) &&
+      y < Math.ceil(selection.y + selection.height)
+    )
+  }
+
+  return (
+    x >= 0 && x < mask.width && y >= 0 && y < mask.height && mask.data[y * mask.width + x] === 1
+  )
+}
+
+// Copies back the original pixels outside a masked selection (rectangles are
+// already enforced by clipping to the bounds). Mutates and returns `result`.
+export function keepInsideSelection(
+  original: ImageData,
+  result: ImageData,
+  selection: Selection | null,
+): ImageData {
+  if (!hasArea(selection) || !selection.mask) {
+    return result
+  }
+
+  const { data } = selection.mask
+
+  for (let pixel = 0; pixel < data.length; pixel += 1) {
+    if (data[pixel] === 1) {
+      continue
+    }
+
+    const index = pixel * 4
+
+    result.data[index] = original.data[index]
+    result.data[index + 1] = original.data[index + 1]
+    result.data[index + 2] = original.data[index + 2]
+    result.data[index + 3] = original.data[index + 3]
+  }
+
+  return result
 }

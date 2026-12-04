@@ -6,8 +6,8 @@
  */
 
 import { createImageDataCanvas, readCanvasImageData } from '../../canvas/createImageDataCanvas'
-import type { RectangleSelection } from '../selection/types'
-import { getEditableBounds } from '../selection/selectionBounds'
+import { getEditableBounds, keepInsideSelection } from '../selection/selectionBounds'
+import type { Selection } from '../selection/types'
 import type { ShapeToolId } from '../types'
 import { constrainLineEnd, getShapeBounds } from './constrainShape'
 import type { ShapeBounds, ShapePoint } from './constrainShape'
@@ -21,7 +21,7 @@ interface ShapeDrawing {
   options: ShapeOptions
   strokeColor: string
   fillColor: string
-  selection: RectangleSelection | null
+  selection: Selection | null
 }
 
 function clipToSelection(context: CanvasRenderingContext2D, drawing: ShapeDrawing): void {
@@ -128,7 +128,7 @@ function paintLine(context: CanvasRenderingContext2D, drawing: ShapeDrawing): bo
   return true
 }
 
-// Draws the shape over a copy of the layer pixels, clipped to the active selection.
+// Draws the shape over a copy of the layer pixels, limited to the active selection.
 // Returns null when the drag is too small to produce a shape.
 export function renderShape(imageData: ImageData, drawing: ShapeDrawing): ImageData | null {
   const target = createImageDataCanvas(imageData)
@@ -143,5 +143,8 @@ export function renderShape(imageData: ImageData, drawing: ShapeDrawing): ImageD
 
   context.restore()
 
-  return painted ? readCanvasImageData(target) : null
+  // Clipping covers the bounding box; lasso / magic wand masks are applied per pixel.
+  return painted
+    ? keepInsideSelection(imageData, readCanvasImageData(target), drawing.selection)
+    : null
 }

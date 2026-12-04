@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from 'vitest'
 
+import { createPolygonSelection } from '../selection/createMaskSelection'
 import { floodFill } from './floodFill'
 
 const RED = { red: 255, green: 0, blue: 0 }
@@ -147,6 +148,28 @@ describe('floodFill', () => {
     })
 
     expect(filledMap(result as ImageData)).toEqual(['-RRR-', '-RRR-', '-----'])
+  })
+
+  it('stays inside a lasso selection', () => {
+    // Triangle lasso: only the pixels whose center is inside it are filled.
+    const selection = createPolygonSelection(
+      [
+        { x: 0, y: 0 },
+        { x: 5, y: 0 },
+        { x: 0, y: 3 },
+      ],
+      5,
+      3,
+    )
+    const result = floodFill(imageFrom(['.....', '.....', '.....']), {
+      x: 0,
+      y: 0,
+      color: RED,
+      tolerance: 0,
+      selection,
+    })
+
+    expect(filledMap(result as ImageData)).toEqual(['RRRR-', 'RR---', 'R----'])
   })
 
   it('does nothing when clicking outside the selection', () => {

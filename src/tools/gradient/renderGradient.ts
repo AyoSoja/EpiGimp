@@ -6,8 +6,8 @@
  */
 
 import type { RgbColor } from '../../colors/colorConversion'
-import type { RectangleSelection } from '../selection/types'
-import { getEditableBounds } from '../selection/selectionBounds'
+import { getEditableBounds, isPixelSelected } from '../selection/selectionBounds'
+import type { Selection } from '../selection/types'
 import type { ShapePoint } from '../shapes/constrainShape'
 import type { GradientType } from './types'
 
@@ -17,7 +17,7 @@ interface GradientOptions {
   end: ShapePoint
   from: RgbColor
   to: RgbColor
-  selection: RectangleSelection | null
+  selection: Selection | null
 }
 
 function createPositionFunction(type: GradientType, start: ShapePoint, end: ShapePoint) {
@@ -53,6 +53,10 @@ export function renderGradient(imageData: ImageData, options: GradientOptions): 
 
   for (let y = bounds.startY; y < bounds.endY; y += 1) {
     for (let x = bounds.startX; x < bounds.endX; x += 1) {
+      if (!isPixelSelected(options.selection, x, y)) {
+        continue
+      }
+
       const ratio = Math.max(0, Math.min(1, positionAt(x + 0.5, y + 0.5)))
       const index = (y * width + x) * 4
 

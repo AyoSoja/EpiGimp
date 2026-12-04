@@ -5,10 +5,22 @@
  ** toolDefinitions.ts
  */
 
-import type { DragToolId, ShapeToolId, ToolDefinition, ToolId } from './types'
+import type { DragToolId, SelectionToolId, ShapeToolId, ToolDefinition, ToolId } from './types'
 
 export const TOOL_DEFINITIONS: ToolDefinition[] = [
   { id: 'rectangle-select', label: 'Select', description: 'Rectangle selection' },
+  { id: 'free-select', label: 'Lasso', description: 'Drag around the area to select' },
+  {
+    id: 'polygon-select',
+    label: 'Polygon',
+    description:
+      'Click to add points — click the first point, double-click or Enter: close — Esc: cancel',
+  },
+  {
+    id: 'magic-wand',
+    label: 'Wand',
+    description: 'Click to select similar colors of the active layer',
+  },
   { id: 'brush', label: 'Brush', description: 'Paint with the foreground color' },
   { id: 'eraser', label: 'Eraser', description: 'Erase to transparency' },
   {
@@ -30,6 +42,17 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
 export const DEFAULT_TOOL: ToolId = 'brush'
 
 const SHAPE_TOOLS: ShapeToolId[] = ['line', 'rectangle', 'ellipse']
+
+const SELECTION_TOOLS: SelectionToolId[] = [
+  'rectangle-select',
+  'free-select',
+  'polygon-select',
+  'magic-wand',
+]
+
+export function isSelectionTool(tool: ToolId): tool is SelectionToolId {
+  return (SELECTION_TOOLS as ToolId[]).includes(tool)
+}
 
 export function isShapeTool(tool: ToolId): tool is ShapeToolId {
   return (SHAPE_TOOLS as ToolId[]).includes(tool)

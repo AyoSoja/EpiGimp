@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from 'vitest'
 
+import { createMaskSelection } from '../selection/createMaskSelection'
 import { renderGradient } from './renderGradient'
 
 const BLACK = { red: 0, green: 0, blue: 0 }
@@ -101,12 +102,34 @@ describe('renderGradient', () => {
     expect([0, 1, 2, 3].map((x) => alphaAt(result, x, 0))).toEqual([0, 255, 255, 0])
   })
 
+  it('only paints the pixels of a magic wand / lasso selection', () => {
+    const image = new ImageData(4, 1)
+    const selection = createMaskSelection(new Uint8Array([1, 0, 1, 0]), 4, 1)
+    const result = renderGradient(image, {
+      type: 'radial',
+      start: { x: 0, y: 0 },
+      end: { x: 4, y: 0 },
+      from: WHITE,
+      to: WHITE,
+      selection,
+    }) as ImageData
+
+    expect([0, 1, 2, 3].map((x) => alphaAt(result, x, 0))).toEqual([255, 0, 255, 0])
+  })
+
   it('returns null for a zero-length drag', () => {
     const image = new ImageData(2, 2)
     const point = { x: 1, y: 1 }
 
     expect(
-      renderGradient(image, { type: 'linear', start: point, end: point, from: BLACK, to: WHITE, selection: null }),
+      renderGradient(image, {
+        type: 'linear',
+        start: point,
+        end: point,
+        from: BLACK,
+        to: WHITE,
+        selection: null,
+      }),
     ).toBeNull()
   })
 })

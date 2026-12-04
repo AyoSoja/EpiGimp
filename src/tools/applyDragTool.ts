@@ -7,7 +7,7 @@
 
 import { hexToRgb } from '../colors/colorConversion'
 import { renderGradient } from './gradient/renderGradient'
-import type { RectangleSelection } from './selection/types'
+import type { Selection } from './selection/types'
 import { constrainLineEnd } from './shapes/constrainShape'
 import type { ShapePoint } from './shapes/constrainShape'
 import { renderShape } from './shapes/renderShape'
@@ -27,7 +27,7 @@ export function applyDragTool(
   imageData: ImageData,
   drag: ToolDrag,
   settings: ToolSettings,
-  selection: RectangleSelection | null,
+  selection: Selection | null,
 ): ImageData | null {
   const { foreground, background } = settings.colors
 
